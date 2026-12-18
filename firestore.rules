@@ -1,0 +1,26 @@
+rules_version = '2';
+// 함께 읽어요 — 각자 자기 기록만 읽고 쓸 수 있습니다. (선생님용 보기는 다음 단계에서 추가)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if me(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().size() <= 20
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 20;
+
+      match /sessions/{sid} {
+        allow read: if me(uid);
+        allow create, update: if me(uid)
+          && request.resource.data.keys().size() <= 20
+          && request.resource.data.uid == uid
+          && request.resource.data.minutes is number
+          && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 600
+          && (!('memo' in request.resource.data) || request.resource.data.memo.size() <= 200)
+          && (!('book' in request.resource.data) || request.resource.data.book.size() <= 80);
+      }
+    }
+  }
+}

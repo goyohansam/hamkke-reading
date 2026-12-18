@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FBF6EA">
+<title>함께 읽어요</title>
+<meta name="description" content="아이와 도란도란, 하루 한 번 함께 읽어요">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=__V__">
+</head>
+<body>
+<div id="app">
+<main>
+
+  <!-- ═══ 첫 화면 ═══ -->
+  <section id="view-onboard" class="view">
+    <div class="hero">
+      <div class="hero-tree" id="ob-tree"></div>
+      <h1>함께 읽어요</h1>
+      <p class="sub">아이와 도란도란, 하루 한 번</p>
+    </div>
+    <div class="card">
+      <label class="field" for="ob-nick" style="margin-top:0">별명을 지어 주세요</label>
+      <input type="text" id="ob-nick" maxlength="12" placeholder="예: 하늘엄마" autocomplete="off">
+      <div style="height:14px"></div>
+      <button class="btn" id="ob-start">시작할게요 🌱</button>
+      <p class="note">기록은 이 휴대폰에 저장되고 선생님께 전해져요. 진짜 이름은 안 써도 돼요.</p>
+    </div>
+  </section>
+
+  <!-- ═══ 홈 ═══ -->
+  <section id="view-home" class="view">
+    <div class="home-first">
+    <div class="home-top">
+      <h1 id="home-greet"></h1>
+      <span class="streak" id="home-streak"></span>
+    </div>
+    <div class="week" id="week"></div>
+
+    <button class="tree-card" id="tree-card" aria-label="나무가 자라는 길 보기">
+      <span class="bubble" id="tree-bubble"></span>
+      <span class="tree-art" id="tree-art"></span>
+      <span class="tree-name" id="tree-name"></span>
+      <span class="bar"><span class="fill" id="tree-fill"></span></span>
+      <span class="tree-foot"><span class="tree-next" id="tree-next"></span><span class="tree-more">자라는 길 ›</span></span>
+    </button>
+
+    <button class="btn" id="btn-nanum">
+      💬 오늘의 독서 나눔 시작
+      <span class="btn-sub">질문 카드로 아이와 이야기해요</span>
+    </button>
+    <button class="btn secondary" id="btn-read">
+      📖 오늘의 책읽기 시작
+      <span class="btn-sub">타이머만 켜고 편하게 읽어요</span>
+    </button>
+    </div>
+
+    <button class="today-q" id="today-q">
+      <span class="tq-label">오늘의 질문</span>
+      <span class="tq-text" id="today-q-text"></span>
+      <span class="tq-go">이 질문으로 시작 ›</span>
+    </button>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="num" id="stat-read">0분</div><div class="lbl">📖 책읽기 시간</div></div>
+      <div class="stat"><div class="num" id="stat-nanum">0분</div><div class="lbl">💬 독서 나눔 시간</div></div>
+    </div>
+
+    <a class="btn soft" href="https://goyohansam.github.io/hanmaum/">🏡 국어앱 모음 바로가기</a>
+  </section>
+
+  <!-- ═══ 나무가 자라는 길 ═══ -->
+  <section id="view-path" class="view">
+    <div class="topbar">
+      <button class="back" id="btn-path-back">‹ 홈</button>
+      <h2>나무가 자라는 길</h2>
+    </div>
+    <p class="sub" style="margin-bottom:12px">🌱 씨앗을 모으면 나무가 자라요</p>
+    <div class="path-grid" id="path-grid"></div>
+  </section>
+
+  <!-- ═══ 시간 고르기 ═══ -->
+  <section id="view-setup" class="view">
+    <h2 id="setup-title">오늘은 몇 분 함께 나눌까요?</h2>
+    <div class="time-grid" id="setup-times">
+      <button class="time-chip" data-min="3">3분</button>
+      <button class="time-chip" data-min="5">5분</button>
+      <button class="time-chip" data-min="10">10분</button>
+      <button class="time-chip" data-min="20">20분</button>
+    </div>
+    <label class="field" for="setup-book" id="setup-book-label">오늘 나눌 책</label>
+    <div class="chips recent" id="setup-recent"></div>
+    <input type="text" id="setup-book" maxlength="40" placeholder="안 적어도 괜찮아요" autocomplete="off">
+    <div style="height:18px"></div>
+    <button class="btn" id="btn-to-draw">질문 카드 뽑으러 가기 💬</button>
+    <button class="btn text" id="btn-setup-back">홈으로</button>
+  </section>
+
+  <!-- ═══ 카드 뽑기 ═══ -->
+  <section id="view-draw" class="view">
+    <h2>오늘의 질문 카드</h2>
+    <div class="chips" id="draw-phases" style="margin-bottom:12px">
+      <button class="chip on" data-phase="all">🎲 랜덤</button>
+      <button class="chip" data-phase="before">읽기 전</button>
+      <button class="chip" data-phase="during">읽는 중</button>
+      <button class="chip" data-phase="after">읽은 후</button>
+      <button class="chip" data-phase="info">📘 지식책</button>
+      <button class="chip" data-phase="culture">🌏 문화</button>
+      <button class="chip" data-phase="play">🎈 놀이</button>
+    </div>
+    <div class="qcard" id="draw-card"></div>
+    <p class="hint">👆 카드를 누르면 다른 질문이 나와요</p>
+    <button class="btn" id="btn-use-card">이 카드로 시작해요 ▶</button>
+    <button class="btn text" id="btn-draw-back">‹ 시간 다시 고르기</button>
+  </section>
+
+  <!-- ═══ 타이머 ═══ -->
+  <section id="view-timer" class="view">
+    <div class="timer-wrap" id="timer-wrap">
+      <h2 id="timer-title">독서 나눔 시간</h2>
+      <p class="timer-book" id="timer-book"></p>
+      <div class="water-circle">
+        <div class="water" id="water"></div>
+        <div class="water-inner">
+          <span class="t-emoji" id="timer-emoji">🌱</span>
+          <span class="t-time" id="timer-time">10:00</span>
+        </div>
+      </div>
+      <div class="timer-card" id="timer-card">
+        <div class="q" id="timer-q"></div>
+        <div class="tip" id="timer-tip"></div>
+      </div>
+      <button class="btn secondary" id="btn-more-card">💬 카드 한 장 더 뽑기</button>
+      <div class="row2">
+        <button class="btn soft" id="btn-extend">➕ 1분 더</button>
+        <button class="btn soft" id="btn-pause">⏸ 잠깐 쉬기</button>
+      </div>
+      <button class="btn soft" id="btn-early">오늘은 여기까지</button>
+    </div>
+  </section>
+
+  <!-- ═══ 기록 ═══ -->
+  <section id="view-record" class="view">
+    <h2 class="center" id="record-title">오늘 10분 함께 읽었어요!</h2>
+    <div class="got" id="record-got"></div>
+    <div class="card">
+      <div class="field" style="margin-top:0">오늘 책은 어땠나요? <span class="plus">+1 🌱</span></div>
+      <div class="stars" id="rec-stars">
+        <button data-v="1" aria-label="별 1개">⭐</button><button data-v="2" aria-label="별 2개">⭐</button><button data-v="3" aria-label="별 3개">⭐</button><button data-v="4" aria-label="별 4개">⭐</button><button data-v="5" aria-label="별 5개">⭐</button>
+      </div>
+      <div class="field">아이 반응은요? <span class="plus">+1 🌱</span></div>
+      <div class="reactions" id="rec-react">
+        <button data-v="😊"><span class="e">😊</span><span class="t">좋아했어요</span></button>
+        <button data-v="🤩"><span class="e">🤩</span><span class="t">신났어요</span></button>
+        <button data-v="😴"><span class="e">😴</span><span class="t">졸렸어요</span></button>
+      </div>
+      <label class="field" for="rec-memo">한 줄 메모 <span class="plus">+3 🌱</span></label>
+      <textarea id="rec-memo" rows="2" maxlength="100" placeholder="예: 아이가 여우 흉내를 냈어요"></textarea>
+    </div>
+    <button class="btn" id="btn-save-record">기록하고 씨앗 더 받기 🌱</button>
+    <button class="btn text" id="btn-skip-record">오늘은 그냥 마칠게요</button>
+  </section>
+
+  <!-- ═══ 보상 ═══ -->
+  <section id="view-reward" class="view">
+    <div class="reward-box">
+      <div class="reward-tree" id="reward-tree"></div>
+      <div class="reward-title" id="reward-title">오늘도 함께 읽었어요!</div>
+      <div class="earn-list" id="earn-list"></div>
+      <div class="earn-total"><span>오늘 모은 씨앗</span><span id="earn-total">+0 🌱</span></div>
+      <div id="reward-extras"></div>
+      <div style="height:16px"></div>
+      <button class="btn" id="btn-reward-home">나무 보러 가기 🌳</button>
+    </div>
+  </section>
+
+  <!-- ═══ 독서통장 ═══ -->
+  <section id="view-passbook" class="view">
+    <h2>독서통장</h2>
+    <div class="passbook-head">
+      <div class="pb-tree" id="pb-tree"></div>
+      <div>
+        <div class="who" id="pb-who"></div>
+        <div class="bal" id="pb-balance">0 🌱</div>
+        <div class="who" id="pb-stage"></div>
+      </div>
+    </div>
+    <div class="tabbtns">
+      <button class="chip on" data-tab="ledger">씨앗 내역</button>
+      <button class="chip" data-tab="books">읽은 책</button>
+    </div>
+    <div class="card" id="pb-content"></div>
+  </section>
+
+  <!-- ═══ 카드 모음 ═══ -->
+  <section id="view-collection" class="view">
+    <h2>질문 카드 모음</h2>
+    <div class="col-summary" id="col-summary"></div>
+    <div class="chips" id="col-phases" style="margin-bottom:12px">
+      <button class="chip on" data-phase="all">전체</button>
+      <button class="chip" data-phase="before">읽기 전</button>
+      <button class="chip" data-phase="during">읽는 중</button>
+      <button class="chip" data-phase="after">읽은 후</button>
+      <button class="chip" data-phase="info">📘 지식책</button>
+      <button class="chip" data-phase="culture">🌏 문화</button>
+      <button class="chip" data-phase="play">🎈 놀이</button>
+    </div>
+    <div id="col-list"></div>
+  </section>
+
+  <!-- ═══ 설정 ═══ -->
+  <section id="view-settings" class="view">
+    <h2>설정</h2>
+    <div class="card">
+      <label class="field" style="margin-top:0" for="set-nick">별명</label>
+      <input type="text" id="set-nick" maxlength="12" autocomplete="off">
+      <div class="field">글자 크기</div>
+      <div class="chips" id="set-font">
+        <button class="chip" data-big="0">보통</button>
+        <button class="chip" data-big="1" style="font-size:1.15rem">크게</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="set-sound">
+        <span>🔔 끝나면 종소리 울리기</span>
+      </label>
+      <div style="height:14px"></div>
+      <button class="btn secondary" id="btn-save-settings">저장하기</button>
+    </div>
+    <div class="card">
+      <details class="guide">
+        <summary>📱 홈 화면에 바로가기 만들기</summary>
+        <h4>아이폰 (사파리)</h4>
+        <ol><li>아래 가운데 <b>공유 버튼</b>(네모에서 화살표가 나오는 모양)을 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li><b>추가</b>를 눌러요.</li></ol>
+        <h4>삼성·안드로이드 (크롬)</h4>
+        <ol><li>오른쪽 위 <b>점 세 개</b>(⋮)를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li><b>추가</b>를 눌러요.</li></ol>
+      </details>
+    </div>
+    <div class="card">
+      <p class="sub" style="margin-bottom:10px">기록은 이 휴대폰에 저장돼요. 지우면 나무와 통장이 처음으로 돌아가요.</p>
+      <button class="btn soft" id="btn-reset" style="color:#B5402F">모든 기록 지우기</button>
+    </div>
+    <p class="ver">함께 읽어요 v2.0 · 한마음교육봉사단</p>
+  </section>
+
+</main>
+
+<nav id="nav" class="hidden">
+  <div class="inner">
+    <button data-view="view-home" class="on">
+      <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>홈</button>
+    <button data-view="view-passbook">
+      <svg viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>통장</button>
+    <button data-view="view-collection">
+      <svg viewBox="0 0 24 24"><path d="M4 5.5h16v10.5H10.5L6 19.5V16H4z"/></svg>카드</button>
+    <button data-view="view-settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><g stroke-width="3"><path d="M18.8 12h2M16.8 16.8l1.4 1.4M12 18.8v2M7.2 16.8l-1.4 1.4M5.2 12h-2M7.2 7.2 5.8 5.8M12 5.2v-2M16.8 7.2l1.4-1.4"/></g></svg>설정</button>
+  </div>
+</nav>
+</div>
+
+<!-- 물어보는 창 -->
+<div class="modal" id="modal"><div class="sheet">
+  <h3 id="modal-title"></h3>
+  <p id="modal-body"></p>
+  <div id="modal-btns"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>window.APP_V='__V__';</script>
+<script src="js/config.js?v=__V__"></script>
+<script src="js/data.js?v=__V__"></script>
+<script src="js/tree.js?v=__V__"></script>
+<script src="js/app.js?v=__V__"></script>
+</body>
+</html>
