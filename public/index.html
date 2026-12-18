@@ -28,10 +28,30 @@
     <div class="card">
       <label class="field" for="ob-nick" style="margin-top:0">별명을 지어 주세요</label>
       <input type="text" id="ob-nick" maxlength="12" placeholder="예: 하늘엄마" autocomplete="off">
+      <label class="field" for="ob-pin">숫자 4자리 <span class="why">내 나무를 되찾을 때 써요</span></label>
+      <input type="text" class="pin" id="ob-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="○ ○ ○ ○" autocomplete="off">
       <div style="height:14px"></div>
       <button class="btn" id="ob-start">시작할게요 🌱</button>
-      <p class="note">기록은 이 휴대폰에 저장되고 선생님께 전해져요. 진짜 이름은 안 써도 돼요.</p>
+      <p class="note">기록은 이 휴대폰에 저장되고 선생님께 전해져요. 진짜 이름은 안 써도 돼요. 은행·휴대폰 비밀번호는 쓰지 마세요.</p>
     </div>
+    <button class="btn text" id="ob-restore">전에 쓰던 기록 되찾기</button>
+  </section>
+
+  <!-- ═══ 기록 되찾기 ═══ -->
+  <section id="view-restore" class="view">
+    <div class="hero" style="padding-top:10px">
+      <h1 style="font-size:1.7rem">내 나무 되찾기</h1>
+      <p class="sub">전에 쓰던 별명과 숫자를 눌러 주세요</p>
+    </div>
+    <div class="card">
+      <label class="field" for="rs-nick" style="margin-top:0">별명</label>
+      <input type="text" id="rs-nick" maxlength="12" autocomplete="off">
+      <label class="field" for="rs-pin">숫자 4자리</label>
+      <input type="text" class="pin" id="rs-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="○ ○ ○ ○" autocomplete="off">
+      <div style="height:14px"></div>
+      <button class="btn" id="rs-go">내 나무 되찾기 🌳</button>
+    </div>
+    <button class="btn text" id="rs-back">‹ 처음으로</button>
   </section>
 
   <!-- ═══ 홈 ═══ -->
@@ -133,10 +153,15 @@
         </div>
       </div>
       <div class="timer-card" id="timer-card">
+        <button class="heart" id="timer-heart" aria-label="내 카드에 담기">♥</button>
         <div class="q" id="timer-q"></div>
         <div class="tip" id="timer-tip"></div>
       </div>
-      <button class="btn secondary" id="btn-more-card">💬 카드 한 장 더 뽑기</button>
+      <div class="card-nav" id="card-nav">
+        <button class="btn secondary" id="btn-prev-card">‹ 앞 카드</button>
+        <span class="pos" id="card-pos"></span>
+        <button class="btn secondary" id="btn-more-card">다음 카드 ›</button>
+      </div>
       <div class="row2">
         <button class="btn soft" id="btn-extend">➕ 1분 더</button>
         <button class="btn soft" id="btn-pause">⏸ 잠깐 쉬기</button>
@@ -202,6 +227,11 @@
   <section id="view-collection" class="view">
     <h2>질문 카드 모음</h2>
     <div class="col-summary" id="col-summary"></div>
+    <div class="tabbtns" id="col-views">
+      <button class="chip on" data-view="all">전체</button>
+      <button class="chip" data-view="fav">♥ 내 카드</button>
+      <button class="chip" data-view="new">안 써 본 카드</button>
+    </div>
     <div class="chips" id="col-phases" style="margin-bottom:12px">
       <button class="chip on" data-phase="all">전체</button>
       <button class="chip" data-phase="before">읽기 전</button>
@@ -233,6 +263,11 @@
       <button class="btn secondary" id="btn-save-settings">저장하기</button>
     </div>
     <div class="card">
+      <div class="field" style="margin-top:0">🔒 내 나무 지키기</div>
+      <p class="sub" id="set-rec-text" style="margin-bottom:10px"></p>
+      <button class="btn soft" id="btn-set-pin">숫자 4자리 정하기</button>
+    </div>
+    <div class="card">
       <details class="guide">
         <summary>📱 홈 화면에 바로가기 만들기</summary>
         <h4>아이폰 (사파리)</h4>
@@ -242,10 +277,10 @@
       </details>
     </div>
     <div class="card">
-      <p class="sub" style="margin-bottom:10px">기록은 이 휴대폰에 저장돼요. 지우면 나무와 통장이 처음으로 돌아가요.</p>
+      <p class="sub" style="margin-bottom:10px">지우면 이 휴대폰의 나무와 통장이 처음으로 돌아가요.</p>
       <button class="btn soft" id="btn-reset" style="color:#B5402F">모든 기록 지우기</button>
     </div>
-    <p class="ver">함께 읽어요 v2.0 · 한마음교육봉사단</p>
+    <p class="ver">함께 읽어요 v2.1 · 한마음교육봉사단</p>
   </section>
 
 </main>
@@ -268,7 +303,17 @@
 <div class="modal" id="modal"><div class="sheet">
   <h3 id="modal-title"></h3>
   <p id="modal-body"></p>
+  <input type="text" class="pin" id="modal-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="○ ○ ○ ○" autocomplete="off">
   <div id="modal-btns"></div>
+</div></div>
+
+<!-- 카드 크게 보기 -->
+<div class="modal" id="card-modal"><div class="sheet">
+  <div class="qcard" id="big-card"></div>
+  <div style="height:12px"></div>
+  <button class="btn soft" id="big-heart"></button>
+  <button class="btn" id="big-start">이 카드로 독서 나눔 시작 💬</button>
+  <button class="btn text" id="big-close">닫기</button>
 </div></div>
 <div class="toast" id="toast"></div>
 

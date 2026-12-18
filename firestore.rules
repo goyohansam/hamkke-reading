@@ -1,18 +1,45 @@
 rules_version = '2';
-// 함께 읽어요 — 각자 자기 기록만 읽고 쓸 수 있습니다. (선생님용 보기는 다음 단계에서 추가)
+// 함께 읽어요 v2.1 보안 규칙
+// · 이용자: 자기 기록만 읽고 쓴다.
+// · 선생님: 선생님 번호를 맞힌 기기(teachers/{기기} 문서가 있으면 선생님)는 모든 기록을 "읽기만" 한다.
+// · 기록 되찾기: 별명+숫자 4자리로 만든 열쇠를 아는 기기만 그 기록을 읽어 올 수 있다.
+//   열쇠를 내세우는 횟수는 기기마다 30번으로 묶어 마구 찍어 맞히지 못하게 한다.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function me(uid) { return request.auth != null && request.auth.uid == uid; }
 
+    function signedIn() { return request.auth != null; }
+    function me(uid) { return signedIn() && request.auth.uid == uid; }
+    function isTeacher() {
+      return signedIn() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+
+    // ── 기록 되찾기에 쓰는 도우미 ──
+    function myKeyPath() { return /databases/$(database)/documents/keys/$(request.auth.uid); }
+    function hasKey() { return signedIn() && exists(myKeyPath()); }
+    // 이 기기가 지금 내세운 열쇠
+    function myKey() { return get(myKeyPath()).data.key; }
+    // 그 열쇠가 가리키는 이용자가 uid 인가
+    function canRestore(uid) {
+      return hasKey()
+        && exists(/databases/$(database)/documents/recover/$(myKey()))
+        && get(/databases/$(database)/documents/recover/$(myKey())).data.uid == uid;
+    }
+
+    // ── 이용자 요약과 기록 ──
     match /users/{uid} {
-      allow read: if me(uid);
+      allow get: if me(uid) || isTeacher() || canRestore(uid);
+      allow list: if isTeacher();
       allow create, update: if me(uid)
         && request.resource.data.keys().size() <= 20
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 20;
+      // 기록을 되찾아 간 새 휴대폰이 "옮겨 갔어요" 표시만 남길 수 있다(선생님 화면에 두 번 보이지 않게).
+      allow update: if canRestore(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['movedTo'])
+        && request.resource.data.movedTo == request.auth.uid;
 
       match /sessions/{sid} {
-        allow read: if me(uid);
+        allow read: if me(uid) || isTeacher() || canRestore(uid);
         allow create, update: if me(uid)
           && request.resource.data.keys().size() <= 20
           && request.resource.data.uid == uid
@@ -21,6 +48,58 @@ service cloud.firestore {
           && (!('memo' in request.resource.data) || request.resource.data.memo.size() <= 200)
           && (!('book' in request.resource.data) || request.resource.data.book.size() <= 80);
       }
+    }
+
+    // ── 내가 내세운 열쇠(별명+숫자 4자리를 알아볼 수 없게 바꾼 글자) ──
+    // 본인만 읽는다. 바꿀 때마다 횟수(n)가 1씩 늘고 30번까지만 된다. 지울 수 없다.
+    match /keys/{uid} {
+      function okKey() {
+        return request.resource.data.keys().hasOnly(['key', 'n', 'at'])
+          && request.resource.data.key is string && request.resource.data.key.size() == 64
+          && request.resource.data.at == request.time;
+      }
+      allow get: if me(uid);
+      allow create: if me(uid) && okKey() && request.resource.data.n == 1;
+      allow update: if me(uid) && okKey()
+        && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 30;
+    }
+
+    // ── 열쇠 → 이용자 번호 ──
+    // 그 열쇠를 내세운 기기만 읽고, 만들고, 자기 쪽으로 돌릴 수 있다. 목록은 아무도 못 본다.
+    match /recover/{key} {
+      function okRecover() {
+        return hasKey() && myKey() == key
+          && request.resource.data.keys().hasOnly(['uid', 'at'])
+          && request.resource.data.uid == request.auth.uid;
+      }
+      allow get: if hasKey() && myKey() == key;
+      allow create, update: if okRecover();
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ── 선생님 ──
+    // 선생님 번호는 알아볼 수 없게 바꾼 글자(hash)로만 저장한다.
+    // 번호가 아직 없을 때(맨 처음 한 번)는 누구나 정할 수 있다 → 배포 직후 선생님이 먼저 정할 것.
+    match /admin/secret {
+      allow get: if isTeacher();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['hash'])
+        && request.resource.data.hash is string && request.resource.data.hash.size() == 64;
+    }
+    // "선생님 번호가 정해졌어요" 표시(누구나 볼 수 있음, 번호와 함께 한 번만 만들어짐)
+    match /admin/ready {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && existsAfter(/databases/$(database)/documents/admin/secret)
+        && request.resource.data.keys().hasOnly(['at']);
+    }
+    // 선생님 기록: 번호가 맞아야만 만들어진다
+    match /teachers/{uid} {
+      allow get: if me(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['codeHash', 'at'])
+        && request.resource.data.codeHash == get(/databases/$(database)/documents/admin/secret).data.hash;
+      allow delete: if me(uid);
     }
   }
 }

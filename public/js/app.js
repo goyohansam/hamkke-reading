@@ -1,6 +1,6 @@
 'use strict';
 /* ══════════════════════════════════════════════
-   함께 읽어요 v2.0 — 앱 동작
+   함께 읽어요 v2.1 — 앱 동작
    · 기록은 먼저 이 휴대폰(localStorage)에 저장하고,
      Firebase 설정(config.js)이 있으면 서버에도 보냅니다.
    · 서버가 느리거나 끊겨도 앱은 기다리지 않습니다.
@@ -25,6 +25,13 @@
       sessions: [],                // {id,date,mode,minutes,book,cardsUsed,rating,reaction,memo,completed,seeds,ts}
       ledger: [],                  // {date,event,delta,balance}
       cardUses: {},                // {카드번호: 활용(1분 이상) 횟수}
+      favs: [],                    // ♥ 내 카드(카드 번호)
+      // 기록 되찾기: 별명+숫자 4자리를 알아볼 수 없게 바꾼 글자(열쇠)만 둡니다. 숫자 자체는 저장하지 않아요.
+      recKey: '', recNick: '', recState: '',   // recState: '' 없음 · 'wait' 서버에 등록 기다림 · 'ok' · 'taken' 다른 사람이 씀
+      recOld: '',                  // 숫자를 바꿨을 때 지울 예전 열쇠
+      recAsked: false,             // "숫자를 정할까요?"를 한 번 물어봤는지
+      takeover: null,              // 되찾아 온 기록을 이 휴대폰 것으로 돌리는 일이 남았으면 {from}
+      hello: false,                // 서버에 내 요약을 한 번이라도 보냈는지
       pending: [],                 // 아직 서버에 못 보낸 기록 번호
     };
   }
@@ -76,11 +83,25 @@
       const el = document.createElement('button');
       el.className = 'btn ' + (b.cls || '');
       el.textContent = b.label;
-      el.addEventListener('click', () => { $('modal').classList.remove('show'); if (b.fn) b.fn(); });
+      el.addEventListener('click', () => { if (!b.keep) $('modal').classList.remove('show'); if (b.fn) b.fn(); });
       box.appendChild(el);
     });
+    $('modal-pin').style.display = 'none';
     $('modal').classList.add('show');
   }
+  // 숫자 4자리를 받는 창
+  function askPin(title, body, cb) {
+    ask(title, body, [
+      { label: '정했어요', keep: true, fn: () => {
+        const pin = $('modal-pin').value;
+        if (!/^\d{4}$/.test(pin)) { toast('숫자 4개를 눌러 주세요'); return; }
+        $('modal').classList.remove('show'); cb(pin);
+      } },
+      { label: '나중에 할게요', cls: 'text' },
+    ]);
+    $('modal-pin').value = ''; $('modal-pin').style.display = 'block';
+  }
+  $$('.pin').forEach((el) => el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, 4); }));
 
   // ── 종소리: 시작 버튼을 누를 때 미리 준비해 두어야 아이폰에서도 울려요 ──
   let actx = null;
@@ -120,7 +141,7 @@
   }
 
   // ══════ 화면 전환 ══════
-  const FLOW_VIEWS = ['view-onboard', 'view-setup', 'view-draw', 'view-timer', 'view-record', 'view-reward'];
+  const FLOW_VIEWS = ['view-onboard', 'view-restore', 'view-setup', 'view-draw', 'view-timer', 'view-record', 'view-reward'];
   function show(id) {
     $$('.view').forEach((v) => v.classList.remove('active'));
     $(id).classList.add('active');
@@ -130,7 +151,7 @@
     $$('nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === navId));
     window.scrollTo(0, 0);
   }
-  function goHome() { session = null; lastResult = null; renderHome(); show('view-home'); }
+  function goHome() { session = null; lastResult = null; renderHome(); show('view-home'); homeNudge(); }
 
   // ══════ 연속일 ══════
   // 홈을 열 때마다 날짜를 확인해서, 끊겼으면 0으로 보여 줍니다.
@@ -198,13 +219,137 @@
   $('btn-path-back').addEventListener('click', goHome);
 
   // ══════ 첫 화면 ══════
-  $('ob-start').addEventListener('click', () => {
-    const nick = $('ob-nick').value.trim();
+  $('ob-start').addEventListener('click', async () => {
+    const nick = $('ob-nick').value.trim(), pin = $('ob-pin').value;
     if (!nick) { toast('별명을 지어 주세요 😊'); return; }
-    S.nickname = nick;
+    if (!/^\d{4}$/.test(pin)) { toast('숫자 4개를 눌러 주세요'); $('ob-pin').focus(); return; }
+    S.nickname = nick; S.recAsked = true;
+    try { S.recKey = await makeKey(nick, pin); S.recNick = nick; S.recState = 'wait'; } catch (e) { /* 아주 오래된 휴대폰: 되찾기 없이 진행 */ }
+    $('ob-pin').value = '';
     persist(); goHome();
     toast('환영해요, ' + nick + '님! 🌱');
+    flush(true); registerKey();
   });
+
+  // ══════ 기록 되찾기 (별명 + 숫자 4자리) ══════
+  // 별명과 숫자를 섞어 알아볼 수 없는 글자(열쇠)로 바꿉니다. 서버에는 이 열쇠만 갑니다.
+  async function makeKey(nick, pin) {
+    const text = 'hamkke|' + String(nick).trim().normalize('NFC') + '|' + pin;
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // 숫자 정하기(설정·안내 창에서)
+  async function setPin(pin) {
+    let key = '';
+    try { key = await makeKey(S.nickname, pin); } catch (e) { toast('이 휴대폰에서는 숫자를 정할 수 없어요'); return; }
+    if (S.recState === 'ok' && S.recKey && S.recKey !== key) S.recOld = S.recKey;
+    S.recKey = key; S.recNick = S.nickname; S.recState = 'wait'; S.recAsked = true;
+    persist();
+    if (curView === 'view-settings') renderSettings();
+    if (Sync) registerKey(true); else toast('숫자를 정했어요 🔒');
+  }
+  let registering = false;
+  function registerKey(loud) {
+    if (!Sync || registering || !S.recKey || S.recState !== 'wait' || S.takeover) return;
+    registering = true;
+    const key = S.recKey;
+    Sync.setKey(key, S.recOld).then((res) => {
+      registering = false;
+      if (S.recKey !== key || S.recState !== 'wait') { registerKey(loud); return; }   // 그사이 다시 바꿨으면 새 것으로
+      if (res === 'ok') { S.recState = 'ok'; S.recOld = ''; persist(); if (loud) toast('숫자를 정했어요 🔒'); }
+      else if (res === 'taken') { S.recState = 'taken'; persist(); homeNudge(); }
+      else if (loud) toast('숫자를 너무 여러 번 바꿨어요');
+      if (curView === 'view-settings') renderSettings();
+    }).catch(() => { registering = false; });
+  }
+  // 홈에서 한 번씩 알려 주기: 같은 별명+숫자가 이미 있을 때 / 아직 숫자를 안 정했을 때(한 번만)
+  function homeNudge() {
+    if (!S.nickname || $('modal').classList.contains('show')) return;
+    if (curView !== 'view-home' && curView !== 'view-settings') return;   // 읽는 중에는 방해하지 않기
+    if (S.recState === 'taken') {
+      ask('같은 별명과 숫자가 이미 있어요', '전에 쓰던 내 기록이라면 되찾을 수 있어요.', [
+        { label: '전에 쓰던 기록 되찾기', fn: () => doRestore(S.recKey, S.recNick) },
+        { label: '다른 숫자로 정하기', cls: 'soft', fn: () => askPin('숫자 4자리', '다른 숫자로 정해 주세요.', setPin) },
+      ]);
+    } else if (!S.recKey && !S.recAsked) {
+      S.recAsked = true; persist();
+      askPin('🔒 내 나무 지키기', '숫자 4자리를 정하면 휴대폰을 바꿔도 나무를 되찾을 수 있어요. 은행·휴대폰 비밀번호는 쓰지 마세요.', setPin);
+    }
+  }
+
+  $('ob-restore').addEventListener('click', () => { $('rs-nick').value = $('ob-nick').value.trim(); $('rs-pin').value = ''; show('view-restore'); });
+  $('rs-back').addEventListener('click', () => show('view-onboard'));
+  let restoring = false, rsFails = 0, rsLockUntil = 0;
+  $('rs-go').addEventListener('click', async () => {
+    const nick = $('rs-nick').value.trim(), pin = $('rs-pin').value;
+    if (!nick) { toast('별명을 눌러 주세요'); return; }
+    if (!/^\d{4}$/.test(pin)) { toast('숫자 4개를 눌러 주세요'); return; }
+    if (Date.now() < rsLockUntil) { toast('조금 뒤에 다시 해 주세요'); return; }
+    let key = '';
+    try { key = await makeKey(nick, pin); } catch (e) { toast('이 휴대폰에서는 되찾을 수 없어요'); return; }
+    doRestore(key, nick);
+  });
+  function doRestore(key, nick) {
+    if (!Sync) { toast('지금은 연결이 안 돼요. 조금 뒤에 다시 해 주세요'); return; }
+    if (restoring) return;
+    restoring = true; toast('찾고 있어요…');
+    Sync.restore(key).then((r) => {
+      restoring = false;
+      if (r.state === 'limit') { ask('너무 여러 번 해 봤어요', '이 휴대폰에서는 더 찾을 수 없어요. 새로 시작해 주세요.', [{ label: '알겠어요' }]); return; }
+      if (r.state !== 'ok') {
+        rsFails++;
+        if (rsFails >= 5) { rsFails = 0; rsLockUntil = Date.now() + 60000; ask('찾지 못했어요', '1분 뒤에 다시 해 주세요.', [{ label: '알겠어요' }]); }
+        else ask('찾지 못했어요', '별명과 숫자를 다시 확인해 주세요.', [{ label: '다시 해 볼게요' }]);
+        return;
+      }
+      applyRestore(r, key, nick);
+    }).catch(() => { restoring = false; toast('지금은 연결이 안 돼요. 조금 뒤에 다시 해 주세요'); });
+  }
+  // 서버에서 온 기록 한 건을 앱이 쓰는 모양으로 다듬기
+  function cleanRec(x) {
+    return {
+      id: String(x.id), date: String(x.date || ''), mode: x.mode === 'timer' ? 'timer' : 'nanum',
+      minutes: Math.max(0, parseInt(x.minutes, 10) || 0), book: String(x.book || '').slice(0, 80),
+      cardsUsed: parseInt(x.cardsUsed, 10) || 0, rating: Math.min(5, Math.max(0, parseInt(x.rating, 10) || 0)),
+      reaction: String(x.reaction || '').slice(0, 8), memo: String(x.memo || '').slice(0, 200),
+      completed: !!x.completed, seeds: Math.max(0, parseInt(x.seeds, 10) || 0), ts: Number(x.ts) || 0,
+    };
+  }
+  // 되찾은 기록을 이 휴대폰 기록에 합칩니다(이미 있는 기록은 두 번 넣지 않음).
+  function applyRestore(r, key, nick) {
+    const u = r.user || {};
+    const have = {}; S.sessions.forEach((x) => { have[x.id] = true; });
+    const add = (r.sessions || []).filter((x) => x && x.id != null && !have[String(x.id)]).map(cleanRec)
+      .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+    const byDay = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    S.sessions = S.sessions.concat(add).sort((a, b) => byDay(a, b) || (a.ts || 0) - (b.ts || 0));
+    // 통장: 되찾은 기록은 한 번에 한 줄로 다시 적습니다.
+    add.forEach((x) => {
+      if (x.seeds > 0) S.ledger.push({ date: x.date, event: (x.mode === 'timer' ? '📖 책읽기 ' : '💬 독서 나눔 ') + x.minutes + '분', delta: x.seeds, balance: 0 });
+    });
+    S.ledger = S.ledger.map((l, i) => ({ l: l, i: i })).sort((a, b) => byDay(a.l, b.l) || a.i - b.i).map((x) => x.l);
+    let bal = 0; S.ledger.forEach((l) => { bal += l.delta; l.balance = bal; });
+    S.seeds = bal;
+    // 카드
+    const cu = u.cardUses || {};
+    Object.keys(cu).forEach((id) => { const n = parseInt(cu[id], 10) || 0; if (n > 0 && cardById(Number(id))) S.cardUses[id] = (S.cardUses[id] || 0) + n; });
+    (Array.isArray(u.favs) ? u.favs : []).forEach((id) => { id = Number(id); if (cardById(id) && !S.favs.includes(id)) S.favs.push(id); });
+    // 연속일: 더 최근에 읽은 쪽을 따릅니다.
+    if (String(u.lastDate || '') > (S.lastDate || '')) {
+      S.lastDate = String(u.lastDate); S.streak = parseInt(u.streak, 10) || 0;
+      S.freeze = u.freeze == null ? 1 : (parseInt(u.freeze, 10) > 0 ? 1 : 0);
+    }
+    // 오늘 한도
+    const t = todayStr();
+    if (S.capDate !== t) { S.capDate = t; S.capBase = 0; }
+    S.capBase = Math.min(DAILY_CAP, S.capBase + add.filter((x) => x.date === t).reduce((a, b) => a + b.seeds, 0));
+    if (!S.nickname) S.nickname = nick;
+    S.recKey = key; S.recNick = nick; S.recAsked = true; S.recOld = '';
+    if (r.self) { S.recState = 'ok'; S.takeover = null; }
+    else { S.recState = 'wait'; S.takeover = { from: r.from }; add.forEach((x) => queueSync(x.id)); }
+    persist(); goHome(); flush(true);
+    ask('내 나무를 되찾았어요! 🌳', '씨앗 ' + S.seeds + '개와 통장이 돌아왔어요.', [{ label: '좋아요' }]);
+  }
 
   // ══════ 세션: 시간·책 고르기 ══════
   // mode 'nanum' = 질문 카드와 함께 독서 나눔 / 'timer' = 타이머만(책읽기)
@@ -356,7 +501,16 @@
     const c = nanum ? cardById(session.cur) : null;
     $('timer-q').textContent = c ? c.q : '';
     $('timer-tip').textContent = c ? '💡 ' + c.tip : '';
-    if (slide && c) { const el = $('timer-card'); el.classList.remove('slide'); void el.offsetWidth; el.classList.add('slide'); }
+    if (c) {
+      const i = session.seen.indexOf(session.cur);
+      $('btn-prev-card').disabled = i <= 0;
+      $('card-pos').textContent = (i + 1) + ' / ' + session.seen.length;
+      $('timer-heart').classList.toggle('on', S.favs.includes(c.id));
+    }
+    if (slide && c) {
+      const el = $('timer-card');
+      el.classList.remove('slide', 'slide-back'); void el.offsetWidth; el.classList.add(slide === 'back' ? 'slide-back' : 'slide');
+    }
     renderClock();
   }
   // 지금 보던 카드를 본 시간을 더해 둡니다. 한 카드를 1분 이상 보면 "활용"으로 인정.
@@ -384,11 +538,42 @@
     saveLive(); renderTimer();
     toast('1분 더 함께해요 ⏱');
   });
-  $('btn-more-card').addEventListener('click', () => {
+  // 카드 넘기기: 앞 카드로 돌아가거나, 다음 카드(끝에서는 새 카드 뽑기)
+  function gotoCard(id, dir) {
     commitDwell();
-    session.cur = pickCard();
-    if (!session.seen.includes(session.cur)) session.seen.push(session.cur);
-    saveLive(); renderTimer(true);
+    session.cur = id;
+    if (!session.seen.includes(id)) session.seen.push(id);
+    saveLive(); renderTimer(dir);
+  }
+  function nextCard() {
+    if (!running() || session.mode !== 'nanum') return;
+    const i = session.seen.indexOf(session.cur);
+    gotoCard(i >= 0 && i < session.seen.length - 1 ? session.seen[i + 1] : pickCard(), 'next');
+  }
+  function prevCard() {
+    if (!running() || session.mode !== 'nanum') return;
+    const i = session.seen.indexOf(session.cur);
+    if (i > 0) gotoCard(session.seen[i - 1], 'back');
+  }
+  $('btn-more-card').addEventListener('click', nextCard);
+  $('btn-prev-card').addEventListener('click', prevCard);
+  // 카드를 손가락으로 옆으로 밀어도 넘어가요
+  (function () {
+    let x0 = null, y0 = 0;
+    const el = $('timer-card');
+    el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx < 0) nextCard(); else prevCard();
+    }, { passive: true });
+  })();
+  $('timer-heart').addEventListener('click', () => {
+    if (!session || !session.cur) return;
+    toggleFav(session.cur);
+    $('timer-heart').classList.toggle('on', S.favs.includes(session.cur));
   });
   $('btn-early').addEventListener('click', endTimer);
 
@@ -405,6 +590,8 @@
         { label: '계속 읽기' },
         { label: '오늘은 여기까지', cls: 'soft', fn: endTimer },
       ]);
+    } else if (curView === 'view-restore') {
+      show('view-onboard');
     } else if (curView && curView !== 'view-home' && curView !== 'view-onboard' && curView !== 'view-record' && curView !== 'view-reward') {
       goHome();
     }
@@ -633,22 +820,74 @@
   }
 
   // ══════ 카드 모음 ══════
-  let colPhase = 'all';
+  let colPhase = 'all', colView = 'all';     // colView: all 전체 · fav ♥ 내 카드 · new 안 써 본 카드
+  function toggleFav(id) {
+    id = Number(id);
+    const i = S.favs.indexOf(id);
+    if (i >= 0) S.favs.splice(i, 1); else { S.favs.push(id); toast('♥ 내 카드에 담았어요'); }
+    persist(); favDirty = true;
+    clearTimeout(favT); favT = setTimeout(flush, 3000);   // 여러 장을 눌러도 조금 뒤에 한 번만 서버로
+  }
+  let favDirty = false, favT = null;   // 내 카드가 바뀌었으면 요약을 서버에 다시 보냄
   $$('#col-phases .chip').forEach((c) => c.addEventListener('click', () => {
     $$('#col-phases .chip').forEach((x) => x.classList.remove('on'));
     c.classList.add('on'); colPhase = c.dataset.phase; renderCollection();
   }));
+  $$('#col-views .chip').forEach((c) => c.addEventListener('click', () => {
+    $$('#col-views .chip').forEach((x) => x.classList.remove('on'));
+    c.classList.add('on'); colView = c.dataset.view; renderCollection();
+  }));
   function renderCollection() {
     const usedTotal = CARDS.filter((c) => (S.cardUses[c.id] || 0) > 0).length;
-    $('col-summary').textContent = '✅ 써 본 카드 ' + usedTotal + ' / ' + CARDS.length + '장';
-    $('col-list').innerHTML = cardPool(colPhase).map((c) => {
+    $('col-summary').textContent = '✅ 써 본 카드 ' + usedTotal + ' / ' + CARDS.length + '장 · ♥ ' + S.favs.length + '장';
+    let list = cardPool(colPhase);
+    if (colView === 'fav') list = list.filter((c) => S.favs.includes(c.id));
+    if (colView === 'new') list = list.filter((c) => !(S.cardUses[c.id] > 0));
+    if (!list.length) {
+      $('col-list').innerHTML = '<div class="empty">' + (colView === 'fav'
+        ? '아직 담은 카드가 없어요.<br>마음에 드는 카드의 ♥를 눌러 보세요'
+        : colView === 'new' ? '여기 있는 카드는 모두 써 봤어요 🎉' : '카드가 없어요') + '</div>';
+      return;
+    }
+    $('col-list').innerHTML = list.map((c) => {
       const n = S.cardUses[c.id] || 0;
-      return '<div class="mini-card' + (n > 0 ? ' used' : '') + '">' +
+      return '<div class="mini-card' + (n > 0 ? ' used' : '') + '" data-id="' + c.id + '">' +
         (n > 0 ? '<span class="use-badge">✓ ' + n + '회</span>' : '') +
         '<div class="q">' + esc(c.q) + '</div><span class="p">' + PHASE_NAME[c.phase] + '</span>' +
-        '<div class="tip">💡 ' + esc(c.tip) + '</div></div>';
+        '<div class="tip">💡 ' + esc(c.tip) + '</div>' +
+        '<button class="heart' + (S.favs.includes(c.id) ? ' on' : '') + '" aria-label="내 카드에 담기">♥</button></div>';
     }).join('');
   }
+  // 카드를 누르면 크게 보기, ♥를 누르면 내 카드에 담기
+  let bigId = null;
+  $('col-list').addEventListener('click', (e) => {
+    const card = e.target.closest('.mini-card'); if (!card) return;
+    const id = Number(card.dataset.id);
+    if (e.target.closest('.heart')) {
+      toggleFav(id);
+      if (colView === 'fav') renderCollection(); else e.target.closest('.heart').classList.toggle('on', S.favs.includes(id));
+      $('col-summary').textContent = $('col-summary').textContent.replace(/♥ \d+장/, '♥ ' + S.favs.length + '장');
+      return;
+    }
+    openBig(id);
+  });
+  function renderBigHeart() {
+    const on = S.favs.includes(bigId);
+    $('big-heart').textContent = on ? '♥ 내 카드에 담았어요' : '♡ 내 카드에 담기';
+    $('big-heart').classList.toggle('on', on);
+  }
+  function openBig(id) {
+    const c = cardById(id); if (!c) return;
+    bigId = id;
+    renderCard($('big-card'), c);
+    renderBigHeart();
+    $('card-modal').classList.add('show');
+  }
+  function closeBig() { $('card-modal').classList.remove('show'); if (curView === 'view-collection') renderCollection(); }
+  $('big-heart').addEventListener('click', () => { toggleFav(bigId); renderBigHeart(); });
+  $('big-close').addEventListener('click', closeBig);
+  $('card-modal').addEventListener('click', (e) => { if (e.target === $('card-modal')) closeBig(); });
+  $('big-start').addEventListener('click', () => { $('card-modal').classList.remove('show'); beginSession('nanum', bigId); });
 
   // ══════ 설정 ══════
   function applyFont() { document.documentElement.classList.toggle('big', !!S.fontBig); }
@@ -656,16 +895,30 @@
     $('set-nick').value = S.nickname;
     $('set-sound').checked = S.soundOn;
     $$('#set-font .chip').forEach((c) => c.classList.toggle('on', (c.dataset.big === '1') === !!S.fontBig));
+    // 내 나무 지키기
+    const who = '별명 「' + (S.recNick || S.nickname) + '」 + 숫자 4자리';
+    $('set-rec-text').textContent = !S.recKey ? '숫자 4자리를 정하면 휴대폰을 바꿔도 나무를 되찾을 수 있어요.'
+      : S.recState === 'ok' ? '✅ ' + who + '로 되찾을 수 있어요.'
+      : S.recState === 'taken' ? '⚠️ 같은 별명과 숫자가 이미 있어요. 다른 숫자로 정해 주세요.'
+      : who + '. 인터넷이 되면 저장돼요.';
+    $('btn-set-pin').textContent = S.recKey ? '숫자 바꾸기' : '숫자 4자리 정하기';
   }
+  $('btn-set-pin').addEventListener('click', () => {
+    askPin('숫자 4자리', '내 나무를 되찾을 때 쓸 숫자예요. 은행·휴대폰 비밀번호는 쓰지 마세요.', setPin);
+  });
   $$('#set-font .chip').forEach((c) => c.addEventListener('click', () => {
     S.fontBig = c.dataset.big === '1'; persist(); applyFont(); renderSettings();
   }));
   $('btn-save-settings').addEventListener('click', () => {
     const nick = $('set-nick').value.trim();
+    const renamed = !!nick && nick !== S.nickname;
     if (nick) S.nickname = nick;
     S.soundOn = $('set-sound').checked;
     persist(); flush(true);
-    toast('저장했어요 ✅');
+    renderSettings();
+    // 별명이 바뀌면 되찾기 숫자도 새 별명으로 다시 묶어야 합니다.
+    if (renamed && S.recKey) askPin('별명을 바꿨어요', '새 별명으로 되찾을 수 있게 숫자 4자리를 다시 눌러 주세요.', setPin);
+    else toast('저장했어요 ✅');
   });
   $('btn-reset').addEventListener('click', () => {
     ask('정말 모두 지울까요?', '나무와 통장이 처음으로 돌아가요.', [
@@ -674,7 +927,7 @@
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
         clearLive();
         S = defaultState(); session = null; lastResult = null;
-        applyFont(); $('ob-nick').value = '';
+        applyFont(); $('ob-nick').value = ''; $('ob-pin').value = '';
         show('view-onboard');
       } },
     ]);
@@ -692,29 +945,49 @@
 
   // ══════ 서버에 보내기 (Firebase) ══════
   // 못 보낸 기록은 S.pending 에 남겨 두었다가 다음에 다시 보냅니다. 같은 번호로 보내므로 두 번 들어가지 않아요.
-  let Sync = null, flushing = false, syncTries = 0;
+  let Sync = null, flushing = false, syncTries = 0, takingOver = false;
   function queueSync(id) { if (!S.pending.includes(id)) S.pending.push(id); }
   function summary() {
+    const cu = {};
+    Object.keys(S.cardUses).forEach((id) => { if (S.cardUses[id] > 0) cu[id] = S.cardUses[id]; });
     return {
-      nickname: S.nickname, seeds: S.seeds, streak: S.streak, lastDate: S.lastDate,
+      nickname: S.nickname, seeds: S.seeds, streak: S.streak, lastDate: S.lastDate, freeze: S.freeze,
       readMin: S.sessions.filter((x) => x.mode === 'timer').reduce((a, b) => a + b.minutes, 0),
       nanumMin: S.sessions.filter((x) => x.mode !== 'timer').reduce((a, b) => a + b.minutes, 0),
-      count: S.sessions.length, app: '2.0',
+      count: S.sessions.length, cardUses: cu, favs: S.favs.slice(0, 60), app: '2.1',
     };
   }
   function flush(force) {
     if (!Sync || flushing || !S.nickname) return;
-    if (!S.pending.length && !force) return;
-    flushing = true;
-    const snap = S.pending.map((id) => S.sessions.find((r) => r.id === id)).filter(Boolean).map((r) => ({ rec: r, ts: r.ts }));
-    const known = S.pending.slice();
+    if (!S.pending.length && !force && S.hello && !favDirty) { afterFlush(); return; }
+    flushing = true; favDirty = false;
+    // 한 번에 200건까지만 보내고, 남은 것은 이어서 보냅니다.
+    const known = S.pending.slice(0, 200);
+    const snap = known.map((id) => S.sessions.find((r) => r.id === id)).filter(Boolean).map((r) => ({ rec: r, ts: r.ts }));
     Sync.push(snap.map((x) => Object.assign({ nickname: S.nickname }, x.rec)), summary()).then(() => {
       // 보내는 사이에 다시 고쳐진 기록은 남겨 두고 한 번 더 보냄
       const changed = snap.filter((x) => x.rec.ts !== x.ts).map((x) => x.rec.id);
       S.pending = S.pending.filter((id) => !known.includes(id) || changed.includes(id));
+      S.hello = true;
       persist(); flushing = false;
-      if (S.pending.length) flush();
+      if (S.pending.length) flush(); else afterFlush();
     }).catch(() => { flushing = false; });
+  }
+  // 기록을 다 보낸 다음에 하는 일: 되찾아 온 기록을 이 휴대폰 것으로 돌리기, 되찾기 숫자 등록
+  function afterFlush() {
+    if (!Sync || S.pending.length) return;
+    if (S.takeover && S.recKey) {
+      if (takingOver) return;
+      takingOver = true;
+      const key = S.recKey;
+      Sync.takeover(key, S.takeover.from).then(() => {
+        takingOver = false;
+        S.takeover = null;
+        if (S.recKey === key) S.recState = 'ok';
+        persist(); registerKey();
+        if (curView === 'view-settings') renderSettings();
+      }).catch(() => { takingOver = false; });
+    } else registerKey();
   }
   function initSync() {
     const cfg = window.FIREBASE_CONFIG;
@@ -732,7 +1005,7 @@
   load();
   applyFont();
   $('ob-tree').innerHTML = treeSVG(12, { happy: true });
-  if (S.nickname) { renderHome(); show('view-home'); checkLive(); }
+  if (S.nickname) { renderHome(); show('view-home'); checkLive(); homeNudge(); }
   else { clearLive(); show('view-onboard'); }
   setTimeout(initSync, 1200);   // 화면을 먼저 보여 주고, 서버 연결은 그다음에
 })();

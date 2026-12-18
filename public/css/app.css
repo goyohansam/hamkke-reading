@@ -1,4 +1,4 @@
-/* 함께 읽어요 v2.0 — 휴대폰 세로 화면 기준, 큰 글씨·큰 버튼 */
+/* 함께 읽어요 v2.1 — 휴대폰 세로 화면 기준, 큰 글씨·큰 버튼 */
 :root{
   --cream:#FBF6EA; --paper:#FFFDF7; --teal:#2E8B8B; --teal-dark:#1F6B6B;
   --leaf:#4FB477; --soil:#B98A5E; --coral:#F0825C; --gold:#F4C64D;
@@ -46,6 +46,7 @@ h2{font-size:1.45rem;margin-bottom:12px}
   transition:transform .15s ease;
 }
 .btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35}
 .btn.secondary{background:var(--paper);color:var(--teal-dark);border:2.5px solid var(--teal);box-shadow:none}
 .btn.soft{background:#F2EBD9;color:var(--ink);box-shadow:none;font-size:1.1rem;min-height:54px;padding:13px}
 .btn.text{background:none;color:var(--ink-soft);box-shadow:none;font-size:1.05rem;min-height:48px;padding:10px;text-decoration:underline;text-underline-offset:4px}
@@ -68,6 +69,10 @@ input[type=text],textarea{
   border-radius:16px;padding:13px 14px;
 }
 input:focus,textarea:focus{outline:none;border-color:var(--teal)}
+/* 숫자 4자리 칸 */
+input.pin{font-family:var(--font-title);font-size:1.7rem;letter-spacing:.45em;text-align:center;padding:9px 6px 9px calc(6px + .45em)}
+input.pin::placeholder{color:#D9CDB4;letter-spacing:.2em}
+.field .why{font-family:var(--font-body);font-size:.84rem;font-weight:700;color:var(--ink-soft);margin-left:6px}
 label.field,.field{display:block;font-family:var(--font-title);font-size:1.15rem;margin:16px 0 8px;color:var(--teal-dark)}
 .field .plus{font-family:var(--font-body);font-size:.82rem;font-weight:700;color:var(--leaf);background:#EEF8F1;border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:middle}
 .note{font-size:.86rem;color:var(--ink-soft);background:#F5EFE0;border-radius:14px;padding:10px 12px;margin-top:14px}
@@ -181,7 +186,12 @@ nav.hidden{display:none}
   display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;user-select:none;
 }
 .qcard.slide,.timer-card.slide{animation:slideCard .3s ease}
+.timer-card.slide-back{animation:slideBack .3s ease}
 @keyframes slideCard{from{opacity:0;transform:translateX(30px) rotate(1.5deg)}to{opacity:1;transform:none}}
+@keyframes slideBack{from{opacity:0;transform:translateX(-30px) rotate(-1.5deg)}to{opacity:1;transform:none}}
+/* ♥ 내 카드 */
+.heart{position:absolute;top:4px;right:6px;border:none;background:none;font-size:1.8rem;line-height:1;color:#DDD2B8;min-width:46px;min-height:46px;transition:transform .15s,color .15s}
+.heart.on{color:var(--coral);transform:scale(1.1)}
 .phase-tag{
   position:absolute;top:14px;left:50%;transform:translateX(-50%);white-space:nowrap;
   background:var(--teal);color:#fff;border-radius:99px;padding:4px 16px;font-family:var(--font-title);font-size:.95rem;
@@ -210,11 +220,15 @@ nav.hidden{display:none}
   background:linear-gradient(160deg,#FFFEF9,#FBF3DF);border:1.5px solid var(--line);border-radius:24px;
   box-shadow:0 8px 20px rgba(63,55,47,.10);padding:22px 18px;margin:0 0 12px;min-height:150px;
   display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  position:relative;touch-action:pan-y;
 }
 .nanum .timer-card{display:flex}
 .timer-card .q{font-size:1.45rem;font-weight:700;line-height:1.5}
-#btn-more-card{display:none}
-.nanum #btn-more-card{display:block}
+/* 카드 앞·뒤로 넘기기 */
+.card-nav{display:none;align-items:center;gap:8px;margin-bottom:10px}
+.nanum .card-nav{display:flex}
+.card-nav .btn{flex:1;margin:0;font-size:1.12rem;min-height:52px;padding:10px 4px}
+.card-nav .pos{flex:none;min-width:48px;font-size:.95rem;font-weight:700;color:var(--ink-soft)}
 .paused .water{opacity:.4}
 
 /* ── 기록 ── */
@@ -298,7 +312,13 @@ nav.hidden{display:none}
 .mini-card.used .q{padding-right:62px}
 .mini-card .use-badge{position:absolute;top:12px;right:12px;background:var(--leaf);color:#fff;border-radius:99px;font-family:var(--font-title);font-size:.86rem;padding:2px 10px}
 .mini-card .p{display:inline-block;font-size:.84rem;font-weight:700;border-radius:99px;padding:2px 10px;background:#FFF3E9;color:#B85A28}
-.mini-card .tip{font-size:.92rem;margin-top:6px}
+.mini-card .tip{font-size:.92rem;margin-top:6px;padding-right:38px}
+.mini-card{cursor:pointer}
+.mini-card .heart{top:auto;bottom:2px;right:4px}
+#col-views{margin-bottom:10px}
+#col-views .chip{padding:9px 4px;font-size:1rem}
+#big-heart.on{color:var(--coral)}
+#card-modal .qcard{min-height:230px}
 
 /* ── 설정 ── */
 .check-row{display:flex;align-items:center;gap:12px;background:#FFF8E3;border:1px solid #F2E2AC;border-radius:16px;padding:14px;margin-top:14px;font-size:1.1rem;font-weight:700}
@@ -317,6 +337,8 @@ nav.hidden{display:none}
   padding:24px 18px max(20px,env(safe-area-inset-bottom));text-align:center;animation:up .25s ease;
 }
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet{max-height:94dvh;overflow-y:auto}
+.sheet input.pin{margin-bottom:14px}
 .sheet h3{font-size:1.45rem;margin-bottom:6px}
 .sheet p{font-size:1.05rem;font-weight:700;color:var(--ink-soft);margin-bottom:16px}
 
@@ -334,3 +356,5 @@ nav.hidden{display:none}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+.timer-card .heart{top:auto;bottom:0;right:2px}
+.timer-card .tip{padding:0 34px}

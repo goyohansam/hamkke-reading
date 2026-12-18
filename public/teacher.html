@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FBF6EA">
+<title>함께 읽어요 · 선생님</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=__V__">
+<link rel="stylesheet" href="css/teacher.css?v=__V__">
+</head>
+<body class="teacher">
+<div id="t-app">
+
+  <!-- 들어가기 -->
+  <section id="t-gate" class="t-view">
+    <div class="hero">
+      <h1 style="font-size:1.8rem">함께 읽어요 · 선생님</h1>
+      <p class="sub" id="gate-sub">연결하고 있어요…</p>
+    </div>
+    <div class="card" id="gate-card" style="display:none">
+      <label class="field" for="t-code" style="margin-top:0" id="gate-label">선생님 번호</label>
+      <input type="password" id="t-code" autocomplete="off" maxlength="40">
+      <div id="gate-again" style="display:none">
+        <label class="field" for="t-code2">한 번 더</label>
+        <input type="password" id="t-code2" autocomplete="off" maxlength="40">
+      </div>
+      <div style="height:14px"></div>
+      <button class="btn" id="t-enter">들어가기</button>
+      <p class="note" id="gate-note" style="display:none"></p>
+    </div>
+  </section>
+
+  <!-- 목록 -->
+  <section id="t-list" class="t-view">
+    <div class="t-top">
+      <h1>함께 읽어요 · 선생님</h1>
+      <div class="t-actions">
+        <button class="back" id="t-refresh">↻ 새로 고침</button>
+        <button class="back" id="t-csv">⬇ 엑셀로 받기</button>
+        <button class="back" id="t-leave">나가기</button>
+      </div>
+    </div>
+    <div class="t-stats" id="t-stats"></div>
+    <div class="t-tools">
+      <input type="text" id="t-search" placeholder="별명 찾기" autocomplete="off">
+      <div class="chips" id="t-sort">
+        <button class="chip on" data-sort="recent">최근 읽은 순</button>
+        <button class="chip" data-sort="seeds">씨앗 많은 순</button>
+        <button class="chip" data-sort="time">시간 많은 순</button>
+        <button class="chip" data-sort="name">별명 순</button>
+      </div>
+    </div>
+    <p class="sub" id="t-count" style="margin:8px 2px"></p>
+    <div id="t-rows"></div>
+  </section>
+
+  <!-- 한 사람 -->
+  <section id="t-one" class="t-view">
+    <div class="topbar">
+      <button class="back" id="t-back">‹ 목록</button>
+      <h2 id="one-name"></h2>
+    </div>
+    <div class="card" id="one-head"></div>
+    <div class="card" id="one-body"></div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>window.APP_V='__V__';</script>
+<script src="js/config.js?v=__V__"></script>
+<script src="js/data.js?v=__V__"></script>
+<script type="module" src="js/teacher.js?v=__V__"></script>
+</body>
+</html>

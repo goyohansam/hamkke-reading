@@ -1,0 +1,38 @@
+/* 함께 읽어요 — 선생님용 화면 (휴대폰·컴퓨터 모두) */
+#t-app{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+.t-view{display:none}
+.t-view.active{display:block;animation:fadeIn .3s ease}
+#t-gate .card{max-width:440px;margin:0 auto}
+input[type=password]{width:100%;font-size:1.15rem;background:#fff;border:2px solid var(--line);border-radius:16px;padding:13px 14px}
+.t-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.t-top h1{font-size:1.5rem}
+.t-actions{display:flex;flex-wrap:wrap;gap:8px}
+.t-actions .back{font-size:1rem;min-height:44px;padding:8px 14px}
+.t-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.t-stats .stat .num{font-size:1.5rem}
+.t-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.t-tools input{flex:1;min-width:180px;max-width:320px;font-size:1.05rem;padding:10px 14px}
+.t-tools .chip{min-height:42px;padding:7px 14px;font-size:.95rem}
+.t-row{
+  display:grid;grid-template-columns:minmax(120px,1.4fr) 1.2fr 1fr 1.6fr auto;gap:6px 12px;align-items:center;
+  width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:16px;
+  padding:12px 16px;margin-bottom:8px;box-shadow:var(--shadow);font-size:1rem;font-weight:700;color:var(--ink);
+}
+.t-row .nm{font-family:var(--font-title);font-size:1.2rem;color:var(--teal-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t-row .dim{color:var(--ink-soft);font-size:.92rem}
+.t-row .today{color:#fff;background:var(--leaf);border-radius:99px;padding:1px 10px;font-size:.86rem;font-family:var(--font-title)}
+.t-row .go{color:var(--teal-dark);font-family:var(--font-title)}
+.one-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.one-grid .stat{box-shadow:none}
+.s-line{border-bottom:1.5px dashed var(--line);padding:10px 2px}
+.s-line:last-child{border-bottom:none}
+.s-line .d{font-family:var(--font-title);font-size:1.05rem;color:var(--teal-dark)}
+.s-line .b{font-weight:700;margin-top:2px}
+.s-line .m{background:#F8F2E2;border-radius:12px;padding:7px 11px;margin-top:5px;font-weight:700}
+@media (max-width:700px){
+  .t-stats{grid-template-columns:1fr 1fr}
+  .t-row{grid-template-columns:1fr auto}
+  .t-row .c3,.t-row .c4{grid-column:1 / -1}
+}
+#one-name{overflow-wrap:anywhere}
+@media (max-width:700px){ .t-row .go{display:none} }
